@@ -532,7 +532,6 @@ body{letter-spacing:.01em}
       <button id="btnSortRoom" class="txtbtn" type="button">並び替え</button>
       <button id="btnRoomMenu" class="iconbtn" type="button" aria-label="部屋のメニュー"></button>
     </header>
-    <div class="evwrap" id="evWrap"></div>
     <div class="chips" id="chips"></div>
     <main class="scroll"><div id="roomList" class="list"></div></main>
     <button id="fab" class="fab" type="button"></button>
@@ -561,7 +560,7 @@ body{letter-spacing:.01em}
     <main class="scroll">
       <div class="sec">
         <h2>コピー前の確認画面</h2>
-        <p>{{日付}} などの差し込みがある定型文をコピーするとき、内容を確認する画面を出します。慣れたら省略できます。省略しても、未設定の項目があるときは警告して止まります。</p>
+        <p>{{名前}} のある定型文をコピーするとき、内容を確認する画面を出します。慣れたら省略できます。</p>
         <div class="seg" id="confSeg" style="display:inline-flex">
           <button type="button" id="confOn" aria-pressed="true">毎回確認する</button>
           <button type="button" id="confOff" aria-pressed="false">省略する</button>
@@ -711,7 +710,7 @@ function ckStats(body){var t=0,d=0;(body||'').split('\n').forEach(function(l){va
 
 /* ---------- イベント設定と差し込み ---------- */
 var VRE=/\{\{\s*([^{}]*?)\s*\}\}/g;
-var EVVARS=['イベント名','日付','時間','場所','参加費'];
+var EVVARS=[];
 function fmtDate(iso){
   var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return '';
   var d=new Date(+m[1],+m[2]-1,+m[3]);
@@ -725,14 +724,8 @@ function fmtFee(f){
   return f;
 }
 function evOf(room){return (room&&room.event)||{}}
-function evVals(room){
-  var e=evOf(room);
-  return {'イベント名':String(e.name||'').trim(),'日付':fmtDate(e.date),'時間':e.t1?(e.t2?e.t1+'〜'+e.t2:e.t1):'','場所':String(e.place||'').trim(),'参加費':fmtFee(e.fee)};
-}
-function isPastDate(room){
-  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(evOf(room).date||'');if(!m)return false;
-  var d=new Date(+m[1],+m[2]-1,+m[3]),t=new Date();t.setHours(0,0,0,0);return d<t;
-}
+function evVals(){return {}}
+function isPastDate(){return false}
 function usedVars(body){var out=[];String(body||'').replace(VRE,function(a,n){if(out.indexOf(n)<0)out.push(n);return a});return out}
 function resolveBody(body,vals,name){
   return String(body||'').replace(VRE,function(all,n){
@@ -740,15 +733,7 @@ function resolveBody(body,vals,name){
     return (vals[n])?vals[n]:all;
   });
 }
-function varProblems(vars,vals){
-  var out=[];
-  vars.forEach(function(v){
-    if(v==='名前')return;
-    if(EVVARS.indexOf(v)<0)out.push('不明な項目 {{'+v+'}} があります');
-    else if(!vals[v])out.push('「'+v+'」が未設定です');
-  });
-  return out;
-}
+function varProblems(){return []}
 function cardBody(it){
   var vals=evVals(roomById(it.roomId));
   return resolveBody(it.body,vals,'').replace(/\{\{\s*名前\s*\}\}/g,'【名前】');
@@ -1001,12 +986,7 @@ function tplMeta(it){
   var vars=usedVars(it.body);
   var memo=it.roster&&it.roster.memoId?itemById(it.roster.memoId):null;
   if(!vars.length&&!memo)return null;
-  var vals=evVals(roomById(it.roomId)),pr=varProblems(vars,vals),bits=[];
-  if(pr.length){
-    var miss=vars.filter(function(v){return v!=='名前'&&EVVARS.indexOf(v)>=0&&!vals[v]});
-    return h('span',{class:'cmeta warn',text:'⚠ '+(miss.length?'未設定：'+miss.join('・'):pr[0])});
-  }
-  if(vars.indexOf('日付')>=0&&isPastDate(roomById(it.roomId)))return h('span',{class:'cmeta warn',text:'⚠ 日付が過去のままです'});
+  var bits=[];
   if(vars.indexOf('名前')>=0)bits.push(h('span',{class:'tag',text:'名前入力'}),' ');
   if(memo)bits.push('名簿へ → '+titleOf(memo)+(it.roster.section?'／'+it.roster.section:''));
   return h('span',{class:'cmeta'},bits);
@@ -1036,32 +1016,10 @@ function itemCard(it,showRoom){
   card.append(h('button',{class:'pin',type:'button','aria-pressed':it.pinned?'true':'false','aria-label':it.pinned?'ピン留めを外す':'ピン留めする',onclick:function(){it.pinned=!it.pinned;save();render()}},ico(it.pinned?'pinOn':'pin')));
   return card;
 }
-function renderEventCard(r){
-  var w=$('#evWrap');w.replaceChildren();
-  w.hidden=!!r.evOff;if(r.evOff)return;
-  var e=evOf(r),v=evVals(r);
-  var has=e.name||e.date||e.t1||e.place||e.fee;
-  if(!has){
-    w.append(h('button',{class:'addrow',type:'button',onclick:function(){openEventSheet(r.id,'edit')}},
-      h('span',{text:'今回のイベントを設定する'}),
-      h('small',{text:'日付・参加費などが定型文に自動で入ります'})));
-    return;
-  }
-  var past=isPastDate(r);
-  function val(x,empty){return x?h('span',{text:x}):h('span',{class:'dim',text:empty})}
-  var l2=h('div',{class:'evline'},past?h('span',{class:'bad',text:v['日付']+'（過去）'}):val(v['日付'],'日付未設定'),h('span',{class:'dim',text:'　'}),val(v['時間'],'時間未設定'));
-  var l3=h('div',{class:'evline'},val(v['場所'],'場所未設定'),h('span',{class:'dim',text:'　参加費 '}),val(v['参加費'],'未設定'));
-  w.append(h('div',{class:'evcard'},
-    h('div',{class:'evmain'},h('div',{class:'evlabel',text:'今回のイベント'}),h('div',{class:'evname'},v['イベント名']||h('span',{class:'dim',text:'イベント名未設定'})),l2,l3),
-    h('div',{class:'evact'},
-      h('button',{class:'link',type:'button',text:'編集',onclick:function(){openEventSheet(r.id,'edit')}}),
-      h('button',{class:'link',type:'button',text:'次回へ',onclick:function(){openEventSheet(r.id,'next')}}))));
-}
 function renderRoom(){
   var r=roomById(nav.roomId);
   if(!r){nav.view='home';show('home');return}
   $('#roomTitle').textContent=r.name;
-  renderEventCard(r);
   var all=S.items.filter(function(i){return i.roomId===r.id});
   var nt=all.filter(function(i){return i.type==='tpl'}).length,nm=all.length-nt;
   var ch=$('#chips');ch.replaceChildren();
@@ -1189,10 +1147,6 @@ function addRoom(){
 function roomMenu(){
   var r=roomById(nav.roomId);if(!r)return;
   actionSheet(r.name,[
-    {label:r.evOff?'「今回のイベント」をオンにする':'「今回のイベント」をオフにする',icon:'list',fn:function(){
-      r.evOff=!r.evOff;save();stagger=false;render();
-      toast(r.evOff?'この部屋の「今回のイベント」をオフにしました':'この部屋の「今回のイベント」をオンにしました');
-    }},
     {label:'名前を変更',icon:'rename',fn:function(){askText('部屋の名前',r.name,'変更').then(function(n){if(n){r.name=n;save();render()}})}},
     {label:'この部屋を削除',icon:'trash',danger:true,fn:function(){deleteRoom(r)}}
   ]);
@@ -1223,21 +1177,10 @@ function addMenu(){
 function startCopy(it,card){
   var room=roomById(it.roomId),vars=usedVars(it.body);
   if(!vars.length){doCopy(it.body,card);return}
-  var vals=evVals(room),pr=varProblems(vars,vals);
-  if(pr.length){openProblemSheet(room,pr);return}
+  var vals={};
   var needName=vars.indexOf('名前')>=0;
   if(!needName&&!S.settings.confirm){doCopy(resolveBody(it.body,vals,''),card);return}
   openCopySheet(it,room,vals,needName,card);
-}
-function openProblemSheet(room,problems){
-  var box=h('div',null,h('div',{class:'sheet-title',text:'コピーできません'}));
-  if(room.evOff)problems=['この部屋は「今回のイベント」がオフです'];
-  problems.forEach(function(t){box.append(h('p',{class:'problem',text:'・'+t}))});
-  box.append(h('p',{class:'sheet-note',text:room.evOff?'この文章には日付などの差し込みがあります。使うには、イベントをオンにして設定してください。':'間違った内容を送らないよう、未設定のままではコピーを止めています。'}));
-  box.append(h('div',{class:'sheet-btns'},
-    h('button',{class:'btn',type:'button',text:'やめる',onclick:closeSheet}),
-    h('button',{class:'btn primary',type:'button',text:room.evOff?'オンにして設定する':'イベント設定を開く',onclick:function(){closeSheet();if(room.evOff){room.evOff=false;save();render()}setTimeout(function(){openEventSheet(room.id,'edit')},80)}})));
-  openSheet(box);
 }
 function renderPv(pv,body,vals,name){
   pv.replaceChildren();var last=0;
@@ -1258,8 +1201,6 @@ function openCopySheet(it,room,vals,needName,card){
   var canRoster=!!(memo&&needName);
   var addOn=canRoster,touched=false;
   var box=h('div',null,h('div',{class:'sheet-title',text:confirmOn?'コピーする前に確認':'名前を入力'}));
-  if(usedVars(it.body).indexOf('日付')>=0&&isPastDate(room))
-    box.append(h('div',{class:'banner warn',text:'日付が過去（'+vals['日付']+'）のままです。「今回のイベント」を確認してください。'}));
   var nameInp=null;
   if(needName){
     nameInp=h('input',{class:'inp',type:'text',placeholder:'名前（例：山田 太郎）',autocomplete:'off',enterkeyhint:'done',maxlength:40,'aria-label':'名前'});
@@ -1320,60 +1261,6 @@ function openCopySheet(it,room,vals,needName,card){
   refresh();openSheet(box);
   if(nameInp)setTimeout(function(){nameInp.focus()},300);
 }
-/* ---------- イベント設定シート ---------- */
-function openEventSheet(roomId,mode){
-  var room=roomById(roomId);if(!room)return;
-  var e=Object.assign({},room.event||{}),next=mode==='next';
-  if(next)e.date='';
-  var box=h('div',null,h('div',{class:'sheet-title',text:next?'次回のイベントに切り替え':'今回のイベント'}));
-  if(next)box.append(h('p',{class:'sheet-note',text:'前回の内容を引き継ぎました。日付などを次回の内容に直してください。'}));
-  function fld(label,input){return h('label',{class:'field'},h('span',{text:label}),input)}
-  var iName=h('input',{class:'inp',type:'text',value:e.name||'',placeholder:'例：冬休み単発クリニック',maxlength:60});
-  var iDate=h('input',{class:'inp',type:'date',value:e.date||''});
-  var dayHint=h('p',{class:'hint'});
-  var iT1=h('input',{class:'inp',type:'time',value:e.t1||''}),iT2=h('input',{class:'inp',type:'time',value:e.t2||''});
-  var iPlace=h('input',{class:'inp',type:'text',value:e.place||'',placeholder:'例：〇〇小学校 体育館',maxlength:60});
-  var iFee=h('input',{class:'inp',type:'text',value:e.fee||'',placeholder:'例：1500（円は自動で付きます）／無料',maxlength:30});
-  function hint(){var t=fmtDate(iDate.value);dayHint.textContent=t?'→ '+t+'　※曜日を確認してください':''}
-  iDate.addEventListener('input',hint);hint();
-  box.append(fld('イベント名',iName),fld('日付',iDate),dayHint,
-    fld('時間（開始〜終了）',h('div',{class:'timerow'},iT1,'〜',iT2)),fld('場所',iPlace),fld('参加費',iFee));
-  var reset=false,rosters=next?linkedRosters(room).filter(function(m){return ckStats(m.body).t>0}):[];
-  if(rosters.length){
-    reset=true;
-    var row=h('button',{class:'ck opt done',type:'button','aria-pressed':'true',style:'margin-top:8px',onclick:function(){
-      reset=!reset;row.classList.toggle('done',reset);row.setAttribute('aria-pressed',reset?'true':'false');row.querySelector('.box').replaceChildren(reset?ico('check'):'');
-    }},h('span',{class:'box'},ico('check')),h('span',{class:'ctext',text:'名簿を新しくする（今の名簿は「終了」として残します）'}));
-    box.append(row);
-  }
-  box.append(h('div',{class:'sheet-btns'},
-    h('button',{class:'btn',type:'button',text:'やめる',onclick:closeSheet}),
-    h('button',{class:'btn primary',type:'button',text:'保存',onclick:function(){
-      if(next&&!iDate.value){toast('次回の日付を選んでください');return}
-      var old=room.event||{};
-      var snap=JSON.stringify({rooms:S.rooms,items:S.items});
-      room.event={name:iName.value.trim(),date:iDate.value,t1:iT1.value,t2:iT2.value,place:iPlace.value.trim(),fee:iFee.value.trim()};
-      var n=0;
-      if(next&&reset){n=resetRosters(room,old)}
-      save();closeSheet();stagger=false;render();
-      if(next&&n)toast('名簿を新しくしました',{label:'元に戻す',fn:function(){var d=JSON.parse(snap);S.rooms=d.rooms;S.items=d.items;save();render()}});
-      else toast('保存しました');
-    }})));
-  openSheet(box);
-}
-function resetRosters(room,oldEv){
-  var n=0;
-  linkedRosters(room).forEach(function(m){
-    if(!ckStats(m.body).t)return;
-    var tag=oldEv&&oldEv.date?shortDate(oldEv.date):'過去';
-    var idx=S.items.indexOf(m),now=Date.now();
-    S.items.splice(idx+1,0,{id:uid(),roomId:m.roomId,type:'memo',title:(m.title||'名簿')+'（'+tag+' 終了）',body:m.body,pinned:false,createdAt:now,updatedAt:now});
-    m.body=m.body.split('\n').filter(function(l){return !CK.test(l)}).join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\n+/,'');
-    m.updatedAt=now;n++;
-  });
-  return n;
-}
-
 /* ---------- エディタ ---------- */
 var ed=null; // {item,isNew,mode,caret}
 var edLeaveTimer=0;
@@ -1444,7 +1331,7 @@ function insertRaw(text){
 }
 function buildVarChips(){
   var v=$('#edVars');v.replaceChildren(h('span',{class:'vl',text:'差し込み'}));
-  EVVARS.concat(['名前']).forEach(function(n){
+  ['名前'].forEach(function(n){
     var b=h('button',{class:'varchip',type:'button',text:n,onclick:function(){insertRaw('{{'+n+'}}')}});
     b.addEventListener('pointerdown',function(e){e.preventDefault()});
     v.append(b);
@@ -1627,7 +1514,6 @@ function openInsertSheet(){
         h('div',{class:'it'},h('b',{text:titleOf(it)}),h('span',{text:it.body.replace(/\n/g,' ')})),
         h('button',{class:'btn',type:'button',text:'挿入',onclick:function(){
           var vars=usedVars(it.body),vals=evVals(roomById(it.roomId)),pr=varProblems(vars,vals);
-          if(pr.length){closeSheet();openProblemSheet(roomById(it.roomId),pr);return}
           if(vars.indexOf('名前')>=0){toast('名前入りの定型文は、「コピー」で使ってください');return}
           closeSheet();insertAtCaret(resolveBody(it.body,vals,''));toast('挿入しました');
         }}),
@@ -1719,7 +1605,7 @@ function importBackup(text){
   var d;
   try{d=JSON.parse(text)}catch(e){toast('読み込めませんでした（JSONの形式が違います）');return}
   if(!d||!Array.isArray(d.rooms)||!Array.isArray(d.items)){toast('定型文ボックスのバックアップではありません');return}
-  var rooms=d.rooms.filter(function(r){return r&&r.id}).map(function(r){var ev=r.event||{};return {id:String(r.id),name:String(r.name||'名称なし'),event:{name:String(ev.name||''),date:String(ev.date||''),t1:String(ev.t1||''),t2:String(ev.t2||''),place:String(ev.place||''),fee:String(ev.fee||'')},evOff:!!r.evOff}});
+  var rooms=d.rooms.filter(function(r){return r&&r.id}).map(function(r){return {id:String(r.id),name:String(r.name||'名称なし')}});
   var ids={};rooms.forEach(function(r){ids[r.id]=1});
   var items=d.items.map(function(i){return normItem(i,ids)}).filter(Boolean);
   dialog({title:'バックアップを読み込む',message:'部屋 '+rooms.length+'件・項目 '+items.length+'件が見つかりました。',buttons:[
