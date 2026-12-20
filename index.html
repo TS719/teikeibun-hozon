@@ -427,6 +427,79 @@ body{letter-spacing:.01em}
 .ico svg{stroke-width:1.5}
 .dockbtn .ico svg{stroke-width:1.6}
 .txtbtn{font-weight:500}
+
+/* ===== パステル配色・字体は元に戻す・動きをはっきり ===== */
+:root{
+  --serif:inherit;
+  --bg:#f3f8f7; --surface:#ffffff; --ink:#26332f; --muted:#7a8a85; --line:#dfeae6;
+  --accent:#3fae98; --accent-ink:#ffffff; --accent-soft:#dff4ee;
+  --memo:#ee9a5b; --memo-soft:#fdeadb;
+  --lav:#8f86e0; --lav-soft:#e9e6fb;
+  --shadow:0 1px 2px rgba(60,110,100,.06),0 10px 26px rgba(80,140,130,.10);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#131a19; --surface:#1b2422; --ink:#e9f1ee; --muted:#93a39e; --line:#2a3633;
+  --accent:#6fd0ba; --accent-ink:#0f2a25; --accent-soft:#1f3a35;
+  --memo:#f2b07a; --memo-soft:#3a2b1f; --lav:#b2abf0; --lav-soft:#2d2a4a;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.35);
+}}
+.bar h1{font-weight:800;letter-spacing:.02em}
+.title-input{font-weight:800;letter-spacing:0}
+.view{background:radial-gradient(120% 50% at 100% 0%,var(--lav-soft),transparent 60%),radial-gradient(110% 50% at 0% 0%,var(--accent-soft),transparent 60%),var(--bg)}
+.room .fold{background:var(--accent-soft);color:var(--accent)}
+.card::before{width:5px;top:14px;bottom:14px;border-radius:0 5px 5px 0;background:var(--accent)}
+.card.memo::before{background:var(--memo)}
+.ci{border:0;background:var(--accent-soft);color:var(--accent)}
+.card.memo .ci{background:var(--memo-soft);color:var(--memo)}
+.cmeta b,.cmeta .tag{color:var(--accent)}
+.card.memo .cmeta b{color:var(--memo)}
+.chip{border-color:var(--line);background:var(--surface);color:var(--ink);font-weight:600}
+.chip[data-k="all"][aria-pressed="true"]{background:var(--lav);border-color:var(--lav);color:#fff}
+.chip[data-k="tpl"]{color:var(--accent)}
+.chip[data-k="memo"]{color:var(--memo)}
+.chip[data-k="all"][aria-pressed="false"]{color:var(--ink)}
+.chip[data-k="tpl"][aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip[data-k="memo"][aria-pressed="true"]{background:var(--memo);border-color:var(--memo);color:#fff}
+.btn{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
+#editor.is-memo .btn{background:var(--memo-soft);color:var(--memo)}
+#editor.is-memo .btn.primary{background:var(--memo);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--memo) 35%,transparent)}
+.fab{background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 40%,transparent);font-weight:700}
+.dockbtn{color:var(--accent);box-shadow:0 8px 22px rgba(80,140,130,.22),inset 0 0 0 1px var(--line)}
+.dockbtn .cnt{background:var(--memo);color:#fff}
+.seg{background:var(--accent-soft);border:0}
+.seg button{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#editor.is-memo .seg{background:var(--memo-soft)}
+#editor.is-memo .seg button[aria-pressed="true"]{background:var(--memo);color:#fff}
+.ed-kind{background:var(--accent-soft);border:0;color:var(--accent);font-weight:700}
+.ed-kind.memo{background:var(--memo-soft);color:var(--memo)}
+.varchip{background:var(--lav-soft);border:0;color:var(--ink)}
+.pv .v{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
+.iconbtn{color:var(--accent)}
+.ico svg{stroke-width:1.8}
+
+/* --- 動きをはっきり --- */
+@keyframes rowIn2{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes vFwd2{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes vBack2{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
+@keyframes flash2{0%{background:color-mix(in srgb,var(--accent) 38%,var(--surface));transform:scale(.97)}45%{transform:scale(1.015)}100%{transform:none}}
+@keyframes flashM{0%{background:color-mix(in srgb,var(--memo) 38%,var(--surface));transform:scale(.97)}45%{transform:scale(1.015)}100%{transform:none}}
+@keyframes tickPop2{0%{opacity:0;transform:scale(.2) rotate(-30deg)}60%{opacity:1;transform:scale(1.6) rotate(8deg)}100%{opacity:1;transform:scale(1)}}
+.view.enter-fwd{animation:vFwd2 .42s cubic-bezier(.2,.9,.25,1)}
+.view.enter-back{animation:vBack2 .38s cubic-bezier(.2,.9,.25,1)}
+.row.in{animation:rowIn2 .55s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--i,0)*70ms)}
+.card.copied{animation:flash2 .8s ease-out}
+.card.memo.copied{animation:flashM .8s ease-out}
+.card.copied .tick{animation:tickPop2 .6s cubic-bezier(.2,.9,.3,1) both}
+.tick{right:44px}
+.tick .ico{width:30px;height:30px}
+.card:active,.room:active{transform:scale(.97);transition:transform .08s}
+.card,.room{transition:transform .2s cubic-bezier(.2,.9,.3,1),background .25s}
+.btn:active,.chip:active,.fab:active,.dockbtn:active{transform:scale(.92)}
+.chip,.btn,.fab,.dockbtn{transition:transform .15s cubic-bezier(.2,.9,.3,1),background .2s,color .2s}
+.cnt.pop{animation:boxPop .6s cubic-bezier(.2,.9,.3,1)}
+#sheet{transition:transform .34s cubic-bezier(.2,.9,.25,1)}
 </style>
 </head>
 <body>
